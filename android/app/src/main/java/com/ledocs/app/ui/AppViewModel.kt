@@ -1991,7 +1991,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** User-configurable auto capture in bulk scan camera. */
     var scanAutoCapture by mutableStateOf(appPrefs.getBoolean("scanAutoCapture", true))
         private set
-    fun setScanAutoCapture(enabled: Boolean) { scanAutoCapture = enabled; appPrefs.edit().putBoolean("scanAutoCapture", enabled).apply() }
+    fun updateScanAutoCapture(enabled: Boolean) { scanAutoCapture = enabled; appPrefs.edit().putBoolean("scanAutoCapture", enabled).apply() }
 
     /** The files gathered for Combine, in order. */
     val combineFiles = androidx.compose.runtime.mutableStateListOf<PickedFile>()

@@ -145,7 +145,7 @@ fun ScanCameraScreen(vm: AppViewModel) {
         }
 
         Row(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GlassCircle(onClick = { autoCapture = !autoCapture; vm.setScanAutoCapture(autoCapture) }, size = 44.dp, label = stringResource(R.string.tools_auto_capture)) {
+            GlassCircle(onClick = { autoCapture = !autoCapture; vm.updateScanAutoCapture(autoCapture) }, size = 44.dp, label = stringResource(R.string.tools_auto_capture)) {
                 GlassIcon(if (autoCapture) LucideIcons.Sparkles else LucideIcons.Pause, null, Modifier.size(22.dp), tint = if (autoCapture) Color(0xFF7CFCB5) else Color.White)
             }
             GlassCircle(onClick = { vm.closeScanCamera() }, size = 44.dp, label = stringResource(R.string.common_cancel)) {
