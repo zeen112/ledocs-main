@@ -244,7 +244,7 @@ android {
     ndkVersion = "29.0.14206865"
 
     defaultConfig {
-        applicationId = "com.ledocs.app"
+        applicationId = "com.zeen112.ledocs"
         minSdk = minApi
         targetSdk = 36
         versionCode = appVersionCode
