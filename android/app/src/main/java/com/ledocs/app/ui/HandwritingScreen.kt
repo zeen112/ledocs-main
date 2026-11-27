@@ -1,11 +1,11 @@
 package com.ledocs.app.ui
 
+import android.content.ClipboardManager
 import android.content.Context
-import android.graphics.Matrix
-import android.view.MotionEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,15 +19,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.common.model.RemoteModelManager
-import com.google.mlkit.vision.digitalink.*
+import com.google.mlkit.vision.digitalink.recognition.*
 import com.ledocs.app.R
 import com.ledocs.app.ui.glass.GlassCircle
 import com.ledocs.app.ui.glass.GlassIcon
@@ -35,7 +36,6 @@ import com.ledocs.app.ui.glass.GlassPill
 import com.ledocs.app.ui.theme.Candy
 import com.ledocs.app.ui.theme.ClearType
 import com.ledocs.app.ui.theme.clear
-import kotlinx.coroutines.tasks.await
 
 private data class StrokeLine(val points: List<Offset>)
 private val Languages = listOf("en-US", "id", "de", "fr", "es", "pt", "it")
@@ -53,13 +53,18 @@ fun HandwritingScreen(vm: AppViewModel) {
     var message by remember { mutableStateOf<String?>(null) }
 
     fun modelFor(tag: String): DigitalInkRecognitionModel? = runCatching {
-        DigitalInkRecognitionModel.builder(DigitalInkRecognitionModelIdentifier.fromLanguageTag(tag)).build()
+        val id = DigitalInkRecognitionModelIdentifier.fromLanguageTag(tag) ?: return null
+        DigitalInkRecognitionModel.builder(id).build()
     }.getOrNull()
 
-    LaunchedEffect(language) {
+    fun checkModel() {
         val m = modelFor(language)
-        modelReady = m != null && RemoteModelManager.getInstance().isModelDownloaded(m).await()
+        if (m == null) { modelReady = false; return }
+        RemoteModelManager.getInstance().isModelDownloaded(m)
+            .addOnSuccessListener { modelReady = it == true }
+            .addOnFailureListener { modelReady = false }
     }
+    LaunchedEffect(language) { checkModel() }
 
     fun downloadModel() {
         val m = modelFor(language) ?: return
@@ -72,8 +77,8 @@ fun HandwritingScreen(vm: AppViewModel) {
     fun recognize() {
         val all = lines + listOfNotNull(current)
         if (all.isEmpty()) { message = context.getString(R.string.hw_no_text); return }
-        val m = modelFor(language) ?: return
-        if (!modelReady) { message = context.getString(R.string.hw_model_missing); return }
+        val m = modelFor(language)
+        if (m == null || !modelReady) { message = context.getString(R.string.hw_model_missing); return }
         busy = true
         val inkBuilder = Ink.builder()
         for (line in all) {
@@ -83,15 +88,13 @@ fun HandwritingScreen(vm: AppViewModel) {
         }
         val recognizer = DigitalInkRecognition.getClient(DigitalInkRecognizerOptions.builder(m).build())
         recognizer.recognize(inkBuilder.build())
-            .addOnSuccessListener { r ->
+            .addOnSuccessListener { r: RecognitionResult ->
                 result = r.candidates.firstOrNull()?.text.orEmpty()
-                busy = false
-                recognizer.close()
+                busy = false; recognizer.close()
             }
-            .addOnFailureListener { e ->
+            .addOnFailureListener { e: Exception ->
                 message = e.message ?: context.getString(R.string.hw_no_text)
-                busy = false
-                recognizer.close()
+                busy = false; recognizer.close()
             }
     }
 
@@ -111,29 +114,26 @@ fun HandwritingScreen(vm: AppViewModel) {
             }
             message?.let { Text(it, color = Candy.Tomato, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
             Spacer(Modifier.height(12.dp))
-            Box(
-                Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(16.dp)).background(Color.White)
-                    .then(Modifier)
-            ) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val all = lines + listOfNotNull(current)
-                    for (line in all) {
+            Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(16.dp)).background(Color.White)) {
+                Canvas(Modifier.fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = { o -> current = StrokeLine(listOf(o)) },
+                            onDragEnd = { current?.let { lines = lines + it }; current = null },
+                            onDragCancel = { current = null },
+                        ) { change, _ ->
+                            change.consume()
+                            current = current?.let { it.copy(points = it.points + change.position) }
+                        }
+                    }
+                ) {
+                    for (line in lines + listOfNotNull(current)) {
                         if (line.points.size < 2) continue
                         val path = Path().apply {
                             moveTo(line.points.first().x, line.points.first().y)
                             for (p in line.points.drop(1)) lineTo(p.x, p.y)
                         }
-                        drawPath(path, Color(0xFF101014), style = Stroke(width = 6f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-                    }
-                }
-                androidx.compose.ui.input.pointer.pointerInput(Unit) {
-                    androidx.compose.foundation.gestures.detectDragGestures(
-                        onDragStart = { o -> current = StrokeLine(listOf(o)) },
-                        onDragEnd = { current?.let { lines = lines + it }; current = null },
-                        onDragCancel = { current = null },
-                    ) { change, _ ->
-                        change.consume()
-                        current = current?.let { it.copy(points = it.points + change.position) }
+                        drawPath(path, Color(0xFF101014), style = Stroke(width = 6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
                     }
                 }
                 Text(stringResource(R.string.hw_draw_here), color = Color(0x22000000), fontSize = 28.sp, modifier = Modifier.align(Alignment.Center))
@@ -150,7 +150,7 @@ fun HandwritingScreen(vm: AppViewModel) {
                 Text(result, style = ClearType.Body, color = clear.ink, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(clear.frost).padding(14.dp))
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassPill(onClick = {
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(android.content.ClipData.newPlainText("LeDocs", result))
                         vm.tell(context.getString(R.string.msg_copied))
                     }, height = 40.dp) { Text(stringResource(R.string.hw_copy)) }
