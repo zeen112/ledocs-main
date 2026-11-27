@@ -353,6 +353,7 @@ fun ExportScreen(vm: AppViewModel, doc: OpenDocument) {
         listOf(
             stringResource(R.string.tools_format_word) to "docx", stringResource(R.string.tools_format_rtf) to "rtf",
             stringResource(R.string.tools_format_excel) to "xlsx", stringResource(R.string.tools_format_powerpoint) to "pptx",
+            "TXT" to "txt", "Markdown" to "md",
         )
     } else {
         listOf(stringResource(R.string.tools_format_jpeg) to "jpg", stringResource(R.string.tools_format_png) to "png")

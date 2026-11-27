@@ -261,6 +261,7 @@ private fun Shell(vm: AppViewModel, onBrowse: () -> Unit, onPickSignatureImage: 
 
     com.ledocs.app.update.UpdateDialog(vm.updates)
     if (doc == null) vm.fileSheet?.let { (r, recent) -> FileActionsSheet(vm, r, recent) { vm.fileSheet = null } }
+    vm.editingTagsFor?.let { uri -> TagEditorDialog(vm, uri) { vm.editingTagsFor = null } }
     // the loader only for an open that takes a while: a quick one shouldn't flash a spinner first
     var slowOpen by remember { mutableStateOf(false) }
     LaunchedEffect(vm.opening) {
@@ -318,6 +319,19 @@ private fun depth(route: String): Int = when {
  * instead of rendering whole screens offscreen. The new screen is composed at alpha 0, so a slow
  * first frame is never seen.
  */
+@Composable
+private fun TagEditorDialog(vm: AppViewModel, uri: String, onDismiss: () -> Unit) {
+    val current = remember(uri) { vm.tagsStore.tagsFor(uri).sorted() }
+    var text by remember(uri) { mutableStateOf(current.joinToString(", ")) }
+    com.ledocs.app.ui.glass.GlassDialog(onDismiss = onDismiss, title = "Tag Dokumen", icon = com.ledocs.app.ui.LucideIcons.Hash, accent = com.ledocs.app.ui.theme.Candy.Sky,
+        confirm = stringResource(R.string.common_save), onConfirm = { vm.updateFileTags(uri, text.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet()); onDismiss() },
+        dismiss = stringResource(R.string.common_cancel)) {
+        androidx.compose.material3.Text("Pisahkan tag dengan koma", style = com.ledocs.app.ui.theme.ClearType.Body, color = com.ledocs.app.ui.theme.clear.inkSoft)
+        androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(8.dp))
+        com.ledocs.app.ui.glass.GlassTextField(text, { text = it }, "invoice, penting, kerja")
+    }
+}
+
 @Composable
 private fun RouteHost(route: String, content: @Composable (String) -> Unit) {
     val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()

@@ -192,6 +192,11 @@ fun FileListItem(vm: AppViewModel, r: FileRow, recent: Boolean, modifier: Modifi
                 listOfNotNull(whenLabel(r.date), r.size.takeIf { it > 0 }?.let { formatSize(it) }).joinToString("  ·  "),
                 style = ClearType.Caption, color = c.inkSoft, maxLines = 1,
             )
+            if (r.tags.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    r.tags.take(3).forEach { tag -> Box(Modifier.background(Candy.Sky.copy(alpha=0.18f), CircleShape).padding(horizontal=8.dp, vertical=2.dp)) { Text(tag, style = ClearType.Caption, color = c.inkSoft) } }
+                }
+            }
         }
         if (r.starred) Icon(LucideIcons.Star, stringResource(R.string.home_starred_description), tint = Candy.Lemon, modifier = Modifier.padding(horizontal = 4.dp).size(16.dp))
         if (selecting) {
@@ -228,6 +233,7 @@ fun FileActionsSheet(vm: AppViewModel, r: FileRow, recent: Boolean, onDismiss: (
         }
         Spacer(Modifier.height(6.dp))
         Column(Modifier.verticalScroll(rememberScrollState())) {
+            GlassRow("Tag", { act { vm.editingTagsFor = r.key } }, icon = LucideIcons.Hash, accent = Candy.Sky)
             GlassRow(stringResource(R.string.common_tool_edit_pdf), { act { vm.openFor(r, FileTool.Edit) } }, icon = LucideIcons.FilePenLine, accent = ToolCatalog.Edit.accent)
             GlassRow(stringResource(R.string.common_tool_read_aloud), { act { vm.openFor(r, FileTool.ReadAloud) } }, icon = LucideIcons.Volume2, accent = ToolCatalog.ReadAloud.accent)
             GlassRow(stringResource(R.string.home_export_as), { act { vm.openFor(r, FileTool.Export) } }, icon = LucideIcons.FileOutput, accent = ToolCatalog.Export.accent)

@@ -72,6 +72,9 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     private val application = app as LeDocsApplication
     val files = DocumentFiles(app)
     val recents = RecentFiles(File(app.filesDir, "recent.json"))
+    val tagsStore = com.ledocs.app.engine.DocTagsStore(app)
+    val searchIndex = com.ledocs.app.engine.TextSearchIndex(app)
+    val templates = com.ledocs.app.engine.TemplateStore(app)
 
     var engine by mutableStateOf<Engine?>(null)
         private set
@@ -236,6 +239,11 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
             pendingSpot = recent?.takeIf { pendingPage != null && it.lastX >= 0f && it.lastY >= 0f }?.let { Triple(it.lastX, it.lastY, it.lastZoom) }
             withContext(Dispatchers.IO) {
                 recents.touch(RecentFile(uri.toString(), info.name, System.currentTimeMillis(), info.pages.size, file.length(), recent?.lastPage ?: 0))
+                autoTagFile(uri.toString(), info.name)
+                runCatching {
+                    val t = (0 until minOf(info.pages.size, 3)).joinToString("\n") { i -> eng.session.extractText(doc.id, i.toUInt()) }
+                    if (t.isNotBlank()) { searchIndex.index(uri.toString(), info.name, t, "pdf"); autoTagFile(uri.toString(), info.name, t) }
+                }
             }
             refreshRecents()
         } catch (e: MobileException.NeedsPassword) {
@@ -2205,14 +2213,31 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** Export [doc] as a Word, RTF, Excel or PowerPoint document. */
     fun exportDocument(doc: OpenDocument, ext: String) = job(text(R.string.msg_busy_exporting_to, ext.uppercase())) { eng ->
         val out = tempFile(ext)
-        eng.tool("doc_export_office", mapOf("doc" to doc.id, "path" to out.absolutePath))
+        val simpleTextFormats = setOf("txt", "md")
+        if (ext in simpleTextFormats) {
+            val text = (0 until minOf(doc.pageCount, 50)).joinToString("\n\n") { i -> runCatching { eng.session.extractText(doc.id, i.toUInt()) }.getOrDefault("") }
+            out.writeText(if (ext == "md") "# ${doc.title}\n\n$text" else text)
+        } else {
+            val r = runCatching { eng.tool("doc_export_office", mapOf("doc" to doc.id, "path" to out.absolutePath)) }
+            if (r.isFailure) {
+                val text = (0 until minOf(doc.pageCount, 50)).joinToString("\n\n") { i -> runCatching { eng.session.extractText(doc.id, i.toUInt()) }.getOrDefault("") }
+                when (ext) {
+                    "docx" -> com.ledocs.app.engine.ExportUtil.exportTextAsDocx(doc.title, text, out)
+                    "xlsx" -> com.ledocs.app.engine.ExportUtil.exportTextAsXlsx(doc.title, text, out)
+                    "pdf" -> com.ledocs.app.engine.ExportUtil.exportTextAsPdf(getApplication(), doc.title, text, out)
+                    else -> out.writeText(text)
+                }
+            }
+        }
         toolScreen = null
         val mime = when (ext) {
             "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             "rtf" -> "application/rtf"
             "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-            else -> "text/html"
+            "txt" -> "text/plain"
+            "md" -> "text/markdown"
+            else -> "application/octet-stream"
         }
         deliver(out, "${doc.title}.$ext", mime)
     }
@@ -2802,6 +2827,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     /** The file whose "..." sheet is open, and whether it was opened from Recent. */
     var fileSheet by mutableStateOf<Pair<com.ledocs.app.ui.home.FileRow, Boolean>?>(null)
+    var editingTagsFor by mutableStateOf<String?>(null)
     var showLicences by mutableStateOf(false)
     var filesShowLocal by mutableStateOf(false)
 
@@ -2896,15 +2922,12 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
     }
 
-    /**
-     * Recent's rows, made once per change of the list: making one looks for the file's working copy
-     * on disk and its place, which the desk and Files must not do again on every recomposition.
-     */
     fun recentRows(): List<com.ledocs.app.ui.home.FileRow> {
         val list = recentList
         recentRowsMemo?.let { (from, rows) -> if (from === list) return rows }
+        val tagMap = tagsStore.load()
         val rows = list.map { r ->
-            com.ledocs.app.ui.home.FileRow(r.uri, r.name, thumbPathFor(r.uri), locationOf(r.uri), r.opened, r.size, r.starred) { open(Uri.parse(r.uri)) }
+            com.ledocs.app.ui.home.FileRow(r.uri, r.name, thumbPathFor(r.uri), locationOf(r.uri), r.opened, r.size, r.starred, (tagMap[r.uri] ?: emptySet()).toList().sorted()) { open(Uri.parse(r.uri)) }
         }
         recentRowsMemo = list to rows
         return rows
@@ -2917,23 +2940,27 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     fun localRows(): List<com.ledocs.app.ui.home.FileRow> {
-        // a file opened from another app is known by a different address than the scan's path,
-        // so stars are matched by the file itself (name and size)
         val stars = recentList.filter { it.starred }.flatMap { listOf(it.uri, sameFile(it.name, it.size)) }.toSet()
+        val tagMap = tagsStore.load()
         return localFiles.map { f ->
             val key = f.uri.toString()
-            com.ledocs.app.ui.home.FileRow(key, f.name, f.path ?: key, f.folder, f.modified, f.size, key in stars || sameFile(f.name, f.size) in stars) { open(f.uri) }
+            com.ledocs.app.ui.home.FileRow(key, f.name, f.path ?: key, f.folder, f.modified, f.size, key in stars || sameFile(f.name, f.size) in stars, (tagMap[key] ?: emptySet()).toList().sorted()) { open(f.uri) }
         }
     }
 
     private fun sameFile(name: String, size: Long) = "$name|$size"
 
-    /** Files whose names contain [query]: the phone's and Recent's, each file once. */
     fun searchFiles(query: String): List<com.ledocs.app.ui.home.FileRow> {
         val q = query.trim().lowercase()
+        if (q.isBlank()) return emptyList()
         val all = localRows() + recentRows()
-        return all.filter { q in it.name.lowercase() }.distinctBy { it.key }.distinctBy { sameFile(it.name, it.size) }
+        val byName = all.filter { q in it.name.lowercase() || it.tags.any { t -> q in t } }
+        val byContent = searchIndex.search(q).mapNotNull { hit -> all.firstOrNull { it.key == hit.uri } ?: recentList.firstOrNull { it.uri == hit.uri }?.let { r -> com.ledocs.app.ui.home.FileRow(r.uri, r.name, thumbPathFor(r.uri), locationOf(r.uri), r.opened, r.size, r.starred, tagsStore.tagsFor(r.uri).toList().sorted()) { open(Uri.parse(r.uri)) } } }
+        return (byName + byContent).distinctBy { it.key }.distinctBy { sameFile(it.name, it.size) }
     }
+
+    fun updateFileTags(uri: String, tags: Set<String>) { tagsStore.setTags(uri, tags.map { it.trim().lowercase() }.filter { it.isNotBlank() }.toSet()); recentRowsMemo = null; refreshRecents() }
+    fun autoTagFile(uri: String, name: String, text: String = "") { val cur = tagsStore.tagsFor(uri).toMutableSet(); cur += tagsStore.autoTags(name, text); tagsStore.setTags(uri, cur); recentRowsMemo = null }
 
     private fun locationOf(uri: String): String = runCatching { files.displayLocation(Uri.parse(uri)) }.getOrDefault(text(R.string.files_location_this_device))
 

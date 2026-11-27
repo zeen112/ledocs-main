@@ -19,6 +19,7 @@ data class FileRow(
     val date: Long,
     val size: Long,
     val starred: Boolean,
+    val tags: List<String> = emptyList(),
     val open: () -> Unit,
 )
 
