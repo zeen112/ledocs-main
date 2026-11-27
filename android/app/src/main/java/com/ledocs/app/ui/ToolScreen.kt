@@ -12,4 +12,5 @@ sealed class ToolScreen {
     data object Templates : ToolScreen()
     class Redact(val doc: OpenDocument) : ToolScreen()
     data object Handwriting : ToolScreen()
+    data object BatchRename : ToolScreen()
 }

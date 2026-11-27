@@ -22,14 +22,68 @@ import com.ledocs.app.ui.theme.clear
 fun TemplatesScreen(vm: AppViewModel) {
     BackHandler { vm.toolScreen = null }
     val templates = remember { vm.templates.load() }
+    var selected by remember { mutableStateOf<com.ledocs.app.engine.DocTemplate?>(null) }
+    var values by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+    if (selected != null) {
+        val t = selected!!
+        ToolScaffold(t.name, { selected = null }, stringResource(R.string.template_create), true, {
+            vm.createFromTemplate(t.id, values)
+            selected = null
+        }) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                Text(stringResource(R.string.template_fill_fields), style = ClearType.Body, color = clear.inkSoft, modifier = Modifier.padding(vertical = 8.dp))
+                t.fields.forEach { field ->
+                    GlassTextField(values[field].orEmpty(), { values = values + (field to it) }, field, modifier = Modifier.padding(vertical = 6.dp))
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+        return
+    }
+
+    val categories = templates.groupBy { it.category }
     ToolScaffold(stringResource(R.string.tool_templates), { vm.toolScreen = null }, null, false, {}) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Text(stringResource(R.string.tool_templates_about), style = ClearType.Body, color = clear.inkSoft, modifier = Modifier.padding(vertical = 8.dp))
-            templates.forEach { t ->
-                GlassPill(onClick = { vm.createFromTemplate(t.id) }, height = 52.dp, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), tint = Candy.Sky) {
-                    Text(t.name, style = ClearType.BodyStrong, color = Color.White)
+            categories.forEach { (cat, items) ->
+                Text(cat, style = ClearType.Eyebrow, color = Candy.Sky, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+                items.forEach { t ->
+                    GlassPill(onClick = { selected = t; values = t.fields.associateWith { "" } }, height = 52.dp, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), tint = Color.Unspecified) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(t.name, style = ClearType.BodyStrong, color = clear.ink)
+                            Text(t.fields.take(3).joinToString(" · "), style = ClearType.Caption, color = clear.inkSoft, maxLines = 1)
+                        }
+                    }
                 }
             }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+fun BatchRenameScreen(vm: AppViewModel) {
+    BackHandler { vm.toolScreen = null }
+    var pattern by remember { mutableStateOf("yyyy-MM-dd_{name}") }
+    val rows = remember(vm.localFiles, vm.recentList) { (vm.localRows() + vm.recentRows()).distinctBy { it.key } }
+    var selected by remember { mutableStateOf(rows.take(20).map { it.key }.toSet()) }
+    val fmtHelp = "Token: {name}, {date}, {ext}, {index}"
+    ToolScaffold(stringResource(R.string.tool_batch_rename), { vm.toolScreen = null }, stringResource(R.string.batch_rename_action), selected.isNotEmpty(), {
+        vm.batchRenamePattern(rows.filter { it.key in selected }, pattern)
+        vm.toolScreen = null
+    }) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            Text(stringResource(R.string.batch_rename_desc), style = ClearType.Body, color = clear.inkSoft, modifier = Modifier.padding(vertical = 8.dp))
+            GlassTextField(pattern, { pattern = it }, "yyyy-MM-dd_{name}", modifier = Modifier.padding(vertical = 6.dp))
+            Text(fmtHelp, style = ClearType.Caption, color = clear.inkSoft, modifier = Modifier.padding(bottom = 8.dp))
+            rows.take(80).forEach { r ->
+                val on = r.key in selected
+                GlassPill(onClick = { selected = if (on) selected - r.key else selected + r.key }, height = 46.dp, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), tint = if (on) Candy.Sky else Color.Unspecified) {
+                    Text(r.name, style = ClearType.Body, color = if (on) Color.White else clear.ink, maxLines = 1)
+                }
+            }
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -65,3 +119,4 @@ fun RedactScreen(vm: AppViewModel, doc: OpenDocument) {
         }
     }
 }
+

@@ -1358,7 +1358,9 @@
 
     <!-- New productivity tools -->
     <string name="tool_templates">Template Dokumen</string>
-    <string name="tool_templates_about">Buat proposal, laporan, surat, dan dokumen dari template standar</string>
+    <string name="tool_templates_about">Pilih template standar, isi kolom, lalu buat dokumen siap pakai</string>
+    <string name="template_create">Buat Dokumen</string>
+    <string name="template_fill_fields">Isi kolom di bawah ini. Kolom kosong akan dihapus dari hasil.</string>
     <string name="tool_redact">Sembunyikan Data</string>
     <string name="tool_redact_about">Tutup data sensitif secara permanen di PDF</string>
     <string name="tool_handwriting">Tulisan Tangan</string>
@@ -1377,6 +1379,10 @@
     <string name="hw_no_text">Tidak ada tulisan untuk dikenali</string>
     <string name="hw_language">Bahasa</string>
     <string name="hw_recognized">Tulisan dikenali: %1$s</string>
+    <string name="hw_mode_draw">Tulis</string>
+    <string name="hw_mode_photo">Foto/Catatan</string>
+    <string name="hw_photo_hint">Pilih foto catatan, papan tulis, atau dokumen tulisan tangan untuk dikenali dengan ML Kit.</string>
+    <string name="hw_pick_photo">Pilih Foto</string>
     <string name="msg_saved_note">Catatan %1$s disimpan</string>
     <string name="redact_choose">Pilih metode redaksi</string>
     <string name="redact_whole_page">Seluruh halaman</string>

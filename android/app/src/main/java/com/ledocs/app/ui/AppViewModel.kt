@@ -1161,6 +1161,8 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun ocrLanguages(): List<Pair<String, String>> = listOf(
         "en" to "English", "id" to "Bahasa Indonesia", "ms" to "Bahasa Melayu", "de" to "Deutsch",
         "fr" to "Français", "es" to "Español", "pt" to "Português", "it" to "Italiano", "nl" to "Nederlands",
+        "ja" to "日本語", "ko" to "한국어", "zh" to "中文", "ar" to "العربية", "hi" to "हिन्दी",
+        "ru" to "Русский", "th" to "ไทย", "vi" to "Tiếng Việt", "tr" to "Türkçe",
     )
     fun ocrLanguageName(code: String) = ocrLanguages().firstOrNull { it.first == code }?.second ?: code
 
@@ -2386,14 +2388,22 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     /** Rename selected files by prefixing their modified date (yyyy-MM-dd). */
-    fun batchRenameByDate(rows: List<com.ledocs.app.ui.home.FileRow>) = viewModelScope.launch {
+    fun batchRenameByDate(rows: List<com.ledocs.app.ui.home.FileRow>) = batchRenamePattern(rows, "yyyy-MM-dd_{name}")
+
+    fun batchRenamePattern(rows: List<com.ledocs.app.ui.home.FileRow>, pattern: String) = viewModelScope.launch {
         var done = 0
         val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-        for (row in rows) {
+        rows.forEachIndexed { i, row ->
             val ext = row.name.substringAfterLast('.', "")
             val base = row.name.substringBeforeLast('.')
-            if (base.startsWith(fmt.format(java.util.Date(row.date)))) continue
-            val newName = "${fmt.format(java.util.Date(row.date))}_$base" + if (ext.isNotBlank()) ".$ext" else ""
+            val date = fmt.format(java.util.Date(row.date))
+            val rendered = pattern
+                .replace("{name}", base)
+                .replace("{date}", date)
+                .replace("{ext}", ext)
+                .replace("{index}", (i + 1).toString().padStart(2, '0'))
+            val newName = if (ext.isNotBlank() && !rendered.endsWith(".$ext")) "$rendered.$ext" else rendered
+            if (newName == row.name) return@forEachIndexed
             runCatching {
                 val u = android.net.Uri.parse(row.key)
                 when {
@@ -2573,7 +2583,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
             withContext(Dispatchers.IO) { runCatching { eng.prepareOcrModels(getApplication()) } }
             if (runCatching { eng.tool("ocr_status") }.getOrNull()?.optBoolean("available", false) == true) {
                 busy = text(R.string.msg_busy_recognizing)
-                runCatching { eng.tool("ocr_recognize", mapOf("doc" to id)) }
+                runCatching { eng.tool("ocr_recognize", mapOf("doc" to id, "language" to ocrLanguage)) }
             }
             val out = tempFile("pdf")
             eng.tool("doc_save", mapOf("doc" to id, "path" to out.absolutePath, "full" to true))
@@ -3045,12 +3055,14 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun updateFileTags(uri: String, tags: Set<String>) { tagsStore.setTags(uri, tags.map { it.trim().lowercase() }.filter { it.isNotBlank() }.toSet()); recentRowsMemo = null; refreshRecents() }
     fun autoTagFile(uri: String, name: String, text: String = "") { val cur = tagsStore.tagsFor(uri).toMutableSet(); cur += tagsStore.autoTags(name, text); tagsStore.setTags(uri, cur); recentRowsMemo = null }
     fun searchFromTag(tag: String) { homeTab = com.ledocs.app.ui.home.HomeTab.Files; filesShowLocal = false }
-    fun createFromTemplate(templateId: String) {
+    fun createFromTemplate(templateId: String, values: Map<String, String> = emptyMap()) {
         val t = templates.load().firstOrNull { it.id == templateId } ?: return
-        val text = templates.render(t, t.fields.associateWith { "" })
+        val filled = t.fields.associateWith { values[it].orEmpty() }
+        val text = templates.render(t, filled)
         val out = File(getApplication<Application>().cacheDir, "template-${System.nanoTime()}.pdf")
         com.ledocs.app.engine.ExportUtil.exportTextAsPdf(getApplication(), t.name, text, out)
         val uri = files.saveToDownloads(out, DocumentFiles.safeName(t.name), "application/pdf")
+        toolScreen = null
         tell(text(R.string.msg_saved_downloads, t.name))
         open(uri)
     }

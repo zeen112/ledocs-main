@@ -430,6 +430,7 @@ fun ToolScreenHost(vm: AppViewModel, screen: ToolScreen) {
         ToolScreen.Templates -> TemplatesScreen(vm)
         is ToolScreen.Redact -> RedactScreen(vm, screen.doc)
         ToolScreen.Handwriting -> HandwritingScreen(vm)
+        ToolScreen.BatchRename -> BatchRenameScreen(vm)
     }
 }
 

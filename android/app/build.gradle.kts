@@ -382,6 +382,7 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.mlkit.digital.ink)
+    implementation(libs.mlkit.text.recognition)
     implementation(libs.jna) { artifact { type = "aar" } }
     testImplementation(libs.junit)
 }

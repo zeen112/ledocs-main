@@ -97,7 +97,7 @@ object ToolCatalog {
     val Templates = ToolDef("templates", LucideIcons.FileText, R.string.tool_templates, R.string.tool_templates_about, Candy.Grape, setOf("Create")) { it.toolScreen = com.ledocs.app.ui.ToolScreen.Templates }
     val Redact = ToolDef("redact", LucideIcons.Eraser, R.string.tool_redact, R.string.tool_redact_about, Candy.Tomato, setOf("Edit")) { it.toolForFile(FileTool.Redact) }
     val Handwriting = ToolDef("handwriting", LucideIcons.PenLine, R.string.tool_handwriting, R.string.tool_handwriting_about, Candy.Grape, setOf("Create")) { it.toolScreen = com.ledocs.app.ui.ToolScreen.Handwriting }
-    val BatchRename = ToolDef("batchrename", LucideIcons.Pencil, R.string.tool_batch_rename, R.string.tool_batch_rename_about, Candy.Sky, setOf("Organize")) { it.homeTab = com.ledocs.app.ui.home.HomeTab.Files; it.filesShowLocal = true }
+    val BatchRename = ToolDef("batchrename", LucideIcons.Pencil, R.string.tool_batch_rename, R.string.tool_batch_rename_about, Candy.Sky, setOf("Organize")) { it.toolScreen = com.ledocs.app.ui.ToolScreen.BatchRename }
 
     val All = listOf(Edit, FillSign, Scan, Combine, Comment, ReadAloud, Organize, Compress, Export, Crop, Protect, Create, Templates, Redact, Handwriting, BatchRename)
 }
