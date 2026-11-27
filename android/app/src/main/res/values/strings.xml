@@ -1157,6 +1157,7 @@
     <!-- %1$s is a file format, for example DOCX. -->
     <string name="msg_busy_exporting_to">Mengekspor ke %1$s…</string>
     <string name="msg_busy_exporting_images">Mengekspor gambar…</string>
+    <string name="msg_busy_redacting">Menerapkan redaksi…</string>
     <!-- %1$d is the page being exported, %2$d how many pages there are. -->
     <string name="msg_busy_exporting_page">Mengekspor halaman %1$d dari %2$d…</string>
     <!-- Pictures/LeDocs is a folder on the phone: keep it as it is. -->
@@ -1354,6 +1355,54 @@
     <string name="desk_filter_audio">Audio</string>
     <string name="desk_filter_templates">Template</string>
     <string name="desk_filter_tagged">Bertag</string>
+
+    <!-- New productivity tools -->
+    <string name="tool_templates">Template Dokumen</string>
+    <string name="tool_templates_about">Buat proposal, laporan, surat, dan dokumen dari template standar</string>
+    <string name="tool_redact">Sembunyikan Data</string>
+    <string name="tool_redact_about">Tutup data sensitif secara permanen di PDF</string>
+    <string name="tool_handwriting">Tulisan Tangan</string>
+    <string name="tool_handwriting_about">Kenali tulisan tangan menjadi teks di perangkat</string>
+    <string name="tool_batch_rename">Ganti Nama Massal</string>
+    <string name="tool_batch_rename_about">Beri nama ulang berkas sesuai tanggalnya</string>
+    <string name="hw_draw_here">Tulis di sini…</string>
+    <string name="hw_result">Hasil pengenalan</string>
+    <string name="hw_recognize">Kenali</string>
+    <string name="hw_clear">Bersihkan</string>
+    <string name="hw_copy">Salin Teks</string>
+    <string name="hw_save_note">Simpan Catatan</string>
+    <string name="hw_model_missing">Model tulisan tangan belum terunduh</string>
+    <string name="hw_download_model">Unduh Model</string>
+    <string name="hw_downloading">Mengunduh model…</string>
+    <string name="hw_no_text">Tidak ada tulisan untuk dikenali</string>
+    <string name="hw_language">Bahasa</string>
+    <string name="hw_recognized">Tulisan dikenali: %1$s</string>
+    <string name="msg_saved_note">Catatan %1$s disimpan</string>
+    <string name="redact_choose">Pilih metode redaksi</string>
+    <string name="redact_whole_page">Seluruh halaman</string>
+    <string name="redact_find">Cari teks</string>
+    <string name="redact_pattern">Pola data sensitif</string>
+    <string name="redact_find_hint">Teks yang disembunyikan</string>
+    <string name="redact_pattern_email">Email</string>
+    <string name="redact_pattern_phone">Nomor telepon</string>
+    <string name="redact_pattern_card">Kartu kredit</string>
+    <string name="redact_pattern_date">Tanggal</string>
+    <string name="redact_mark">Tandai</string>
+    <string name="redact_apply">Terapkan Redaksi</string>
+    <string name="redact_clear">Hapus Tanda</string>
+    <string name="redact_marked">%1$d tanda redaksi dibuat</string>
+    <string name="redact_applied">Redaksi diterapkan. Simpan salinan untuk menyimpan perubahan.</string>
+    <string name="redact_warning">Redaksi permanen setelah disimpan. Periksa dahulu sebelum menerapkan.</string>
+    <string name="redact_no_marks">Belum ada tanda redaksi</string>
+    <string name="ocr_language">Bahasa OCR</string>
+    <string name="ocr_language_desc">Pilih bahasa untuk pengenalan teks</string>
+    <string name="msg_ocr_done_lang">Teks dikenali (%1$s)</string>
+    <string name="batch_rename_action">Ganti Nama Sesuai Tanggal</string>
+    <string name="batch_rename_desc">Prefiks nama berkas dengan tanggal modifikasinya</string>
+    <string name="batch_rename_done">%1$d berkas diganti namanya</string>
+    <string name="widget_quick_scan">Pindai Cepat</string>
+    <string name="widget_quick_scan_desc">Buka pemindai dokumen sekali ketuk</string>
+    <string name="tile_quick_scan">Pindai Cepat LeDocs</string>
     <string name="desk_title_all">LeDocs Anda</string>
     <string name="desk_title_notes">Catatan Anda</string>
     <string name="desk_title_todo">Daftar Tugas</string>

@@ -145,6 +145,19 @@ private fun SettingsRoot(vm: AppViewModel, openLicences: () -> Unit, openGlass: 
         }
 
         // what people change most comes first: how the app looks and feels
+        item(key = "ocrlang") {
+            Section(stringResource(R.string.ocr_language))
+            val langName = vm.ocrLanguageName(vm.ocrLanguage)
+            var openLang by remember { mutableStateOf(false) }
+            Panel {
+                SettingRow(LucideIcons.Sparkles, Candy.Grape, stringResource(R.string.ocr_language_desc), { openLang = true }, value = langName, chevron = true)
+            }
+            if (openLang) {
+                vm.ocrLanguages().forEach { (code, name) ->
+                    SettingRow(if (code == vm.ocrLanguage) LucideIcons.Check else LucideIcons.Circle, Candy.Sky, name, { vm.setOcrLanguage(code); openLang = false })
+                }
+            }
+        }
         item(key = "look") { Section(stringResource(R.string.settings_look)) }
         item(key = "lookpanel") {
             val custom = stringResource(R.string.settings_custom)

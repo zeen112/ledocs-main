@@ -9,4 +9,7 @@ sealed class ToolScreen {
     class Crop(val doc: OpenDocument) : ToolScreen()
     class Export(val doc: OpenDocument) : ToolScreen()
     data object Scan : ToolScreen()
+    data object Templates : ToolScreen()
+    class Redact(val doc: OpenDocument) : ToolScreen()
+    data object Handwriting : ToolScreen()
 }

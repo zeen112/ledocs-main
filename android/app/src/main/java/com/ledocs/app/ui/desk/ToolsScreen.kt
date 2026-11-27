@@ -86,6 +86,10 @@ private fun toneOf(t: ToolDef): Tone = when (t.key) {
     "crop" -> Tone.Sky
     "protect" -> Tone.Sage
     "create" -> Tone.Butter
+    "templates" -> Tone.Lavender
+    "redact" -> Tone.Blush
+    "handwriting" -> Tone.Orchid
+    "batchrename" -> Tone.Sage
     else -> Tone.Paper
 }
 

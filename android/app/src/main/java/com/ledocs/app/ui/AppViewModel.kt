@@ -1154,6 +1154,16 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     fun openCreate() { toolScreen = ToolScreen.Create }
     fun openCrop(doc: OpenDocument) { toolScreen = ToolScreen.Crop(doc) }
 
+    /** The language code used by OCR; persisted in preferences. */
+    var ocrLanguage by mutableStateOf(appPrefs.getString("ocrLanguage", "en") ?: "en")
+        private set
+    fun setOcrLanguage(code: String) { ocrLanguage = code; appPrefs.edit().putString("ocrLanguage", code).apply() }
+    fun ocrLanguages(): List<Pair<String, String>> = listOf(
+        "en" to "English", "id" to "Bahasa Indonesia", "ms" to "Bahasa Melayu", "de" to "Deutsch",
+        "fr" to "Français", "es" to "Español", "pt" to "Português", "it" to "Italiano", "nl" to "Nederlands",
+    )
+    fun ocrLanguageName(code: String) = ocrLanguages().firstOrNull { it.first == code }?.second ?: code
+
     /** Recognize text: make scanned pages searchable and selectable. */
     fun recognizeText(doc: OpenDocument) {
         val eng = engine ?: return
@@ -1168,12 +1178,13 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
             }
             busy = text(R.string.msg_busy_recognizing)
             try {
-                val r = eng.tool("ocr_recognize", mapOf("doc" to doc.id))
+                val lang = ocrLanguage
+                val r = eng.tool("ocr_recognize", mapOf("doc" to doc.id, "language" to lang))
                 refresh(doc)
                 val pages = r.optJSONArray("pages")
                 val n = (0 until (pages?.length() ?: 0)).count { pages?.optJSONObject(it)?.has("skipped") == false }
                 if (n > 0) {
-                    success = SuccessBanner(text(R.string.msg_ocr_done)) { undo(doc) }
+                    success = SuccessBanner(text(R.string.msg_ocr_done_lang, ocrLanguageName(lang))) { undo(doc) }
                 } else {
                     tell(text(R.string.msg_ocr_nothing))
                 }
@@ -2341,6 +2352,78 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
     }
 
+    fun redactMark(doc: OpenDocument, method: Int, text: String, onDone: (Int) -> Unit) = viewModelScope.launch {
+        val eng = engine ?: return@launch
+        val args = mutableMapOf<String, Any?>("doc" to doc.id)
+        when (method) {
+            0 -> args["whole_pages"] = true
+            1 -> args["find"] = text
+            2 -> args["pattern"] = "email"
+            3 -> args["pattern"] = "phone"
+            4 -> args["pattern"] = "credit-card"
+            5 -> args["pattern"] = "date"
+        }
+        runCatching {
+            val r = eng.tool("redact_mark", args)
+            val n = r.optInt("marked", r.optInt("marks_pending", 0))
+            onDone(n)
+            refresh(doc)
+            tell(text(R.string.redact_marked, n))
+        }.onFailure { tell(it.userMessage) }
+    }
+
+    fun redactApply(doc: OpenDocument) = job(text(R.string.msg_busy_redacting)) { eng ->
+        eng.tool("redact_apply", mapOf("doc" to doc.id))
+        refresh(doc)
+        tell(text(R.string.redact_applied))
+        save(doc, quiet = true)
+        toolScreen = null
+    }
+
+    fun redactClear(doc: OpenDocument, onDone: () -> Unit) = viewModelScope.launch {
+        val eng = engine ?: return@launch
+        runCatching { eng.tool("redact_clear", mapOf("doc" to doc.id)); refresh(doc); onDone() }.onFailure { tell(it.userMessage) }
+    }
+
+    /** Rename selected files by prefixing their modified date (yyyy-MM-dd). */
+    fun batchRenameByDate(rows: List<com.ledocs.app.ui.home.FileRow>) = viewModelScope.launch {
+        var done = 0
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        for (row in rows) {
+            val ext = row.name.substringAfterLast('.', "")
+            val base = row.name.substringBeforeLast('.')
+            if (base.startsWith(fmt.format(java.util.Date(row.date)))) continue
+            val newName = "${fmt.format(java.util.Date(row.date))}_$base" + if (ext.isNotBlank()) ".$ext" else ""
+            runCatching {
+                val u = android.net.Uri.parse(row.key)
+                when {
+                    u.scheme == "file" -> {
+                        val f = java.io.File(requireNotNull(u.path)); val target = java.io.File(f.parentFile, newName)
+                        if (!target.exists() && f.renameTo(target)) {
+                            recents.remove(setOf(row.key))
+                            recents.touch(com.ledocs.app.engine.RecentFile(android.net.Uri.fromFile(target).toString(), newName, System.currentTimeMillis(), 0, target.length()))
+                        }
+                    }
+                    u.authority == android.provider.MediaStore.AUTHORITY -> {
+                        val values = android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, newName) }
+                        getApplication<Application>().contentResolver.update(u, values, null, null)
+                        recents.update(row.key) { it.copy(name = newName) }
+                    }
+                    else -> {
+                        val renamed = android.provider.DocumentsContract.renameDocument(getApplication<Application>().contentResolver, u, newName)
+                        if (renamed != null) {
+                            recents.remove(setOf(row.key))
+                            recents.touch(com.ledocs.app.engine.RecentFile(renamed.toString(), newName, System.currentTimeMillis(), 0, files.size(renamed) ?: 0))
+                        }
+                    }
+                }
+                done++
+            }
+        }
+        refreshRecents(); scanLocal(force = true)
+        tell(text(R.string.batch_rename_done, done))
+    }
+
     /** Create PDF from picked files (images, text, Office documents, PDFs), combined in order, then open it. */
     private fun createFrom(picked: List<Uri>) = job(text(R.string.msg_busy_creating_pdf)) { eng ->
         // at most 12 files at once, as the reference allows
@@ -3023,6 +3106,8 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
             FileTool.Protect -> openProtect(doc)
             FileTool.Crop -> openCrop(doc)
             FileTool.Ocr -> recognizeText(doc)
+            FileTool.Redact -> toolScreen = com.ledocs.app.ui.ToolScreen.Redact(doc)
+            FileTool.BatchRename -> { homeTab = com.ledocs.app.ui.home.HomeTab.Files; filesShowLocal = true }
         }
     }
 

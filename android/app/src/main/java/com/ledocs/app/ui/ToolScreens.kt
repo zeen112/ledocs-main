@@ -427,6 +427,9 @@ fun ToolScreenHost(vm: AppViewModel, screen: ToolScreen) {
         is ToolScreen.Export -> ExportScreen(vm, screen.doc)
         ToolScreen.Scan -> ScanScreen(vm)
         ToolScreen.Create -> CreateSourcesScreen(vm)
+        ToolScreen.Templates -> TemplatesScreen(vm)
+        is ToolScreen.Redact -> RedactScreen(vm, screen.doc)
+        ToolScreen.Handwriting -> HandwritingScreen(vm)
     }
 }
 

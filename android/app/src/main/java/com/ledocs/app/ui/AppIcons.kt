@@ -110,6 +110,8 @@ object LucideIcons {
     val Paperclip: ImageVector get() = Icons.Rounded.AttachFile
     val Pause: ImageVector get() = Icons.Rounded.Pause
     val PenLine: ImageVector get() = Icons.Rounded.Draw
+    val Eraser: ImageVector get() = Icons.Rounded.BlurOff
+    val CalendarMonth: ImageVector get() = Icons.Rounded.CalendarMonth
     val Pencil: ImageVector get() = Icons.Rounded.Edit
     val Pin: ImageVector get() = Icons.Rounded.PushPin
     val Play: ImageVector get() = Icons.Rounded.PlayArrow

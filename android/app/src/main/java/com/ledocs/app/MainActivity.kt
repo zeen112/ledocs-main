@@ -54,6 +54,9 @@ class MainActivity : ComponentActivity() {
 
         /** With [EXTRA_FROM_PREVIEW]: the copy Quick Preview made, opened when the original can't be read. */
         const val EXTRA_LOCAL_COPY = "com.ledocs.app.LOCAL_COPY"
+
+        /** From the Quick Scan widget/tile: open the bulk scanner on launch. */
+        const val ACTION_QUICK_SCAN = "com.ledocs.app.QUICK_SCAN"
     }
 
     private val vm: AppViewModel by viewModels()
@@ -87,7 +90,9 @@ class MainActivity : ComponentActivity() {
         window.isNavigationBarContrastEnforced = false
         super.onCreate(savedInstanceState)
         com.ledocs.app.ui.utils.AppLocale.migrateLegacyLocale(this)
-        if (savedInstanceState == null) openFromIntent(intent)
+        if (savedInstanceState == null) {
+            if (intent?.action == ACTION_QUICK_SCAN) vm.startScan() else openFromIntent(intent)
+        }
         collectRequests()
         GlassSettings.load(this)
         setContent {
@@ -192,7 +197,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        openFromIntent(intent)
+        if (intent.action == ACTION_QUICK_SCAN) vm.startScan() else openFromIntent(intent)
     }
 
     /** A PDF another app opens with ClearPDF, or shares to it, opens in the viewer. */

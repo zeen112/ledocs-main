@@ -283,6 +283,7 @@ private fun SelectionHeader(vm: AppViewModel, recent: Boolean, onDelete: () -> U
         Text(pluralStringResource(R.plurals.home_files_selected, rows.size, rows.size), style = ClearType.Headline, color = c.ink, modifier = Modifier.weight(1f).padding(start = 4.dp))
         GlassCircle(onClick = { vm.shareFiles(rows); vm.selectedFiles.clear() }, tint = Candy.Sky, label = stringResource(R.string.common_share)) { GlassIcon(LucideIcons.Share2, null, Modifier.size(20.dp)) }
         if (rows.size >= 2) GlassCircle(onClick = { vm.combineSelected(rows); vm.selectedFiles.clear() }, tint = Candy.Grape, label = stringResource(R.string.common_tool_combine)) { GlassIcon(LucideIcons.Combine, null, Modifier.size(20.dp)) }
+        GlassCircle(onClick = { vm.batchRenameByDate(rows); vm.selectedFiles.clear() }, tint = Candy.Orchid, label = stringResource(R.string.batch_rename_action)) { GlassIcon(LucideIcons.CalendarMonth, null, Modifier.size(20.dp)) }
         if (recent) GlassCircle(onClick = { vm.removeRecents(rows); vm.selectedFiles.clear() }, label = stringResource(R.string.home_remove_from_recent)) { GlassIcon(LucideIcons.CircleMinus, null, Modifier.size(20.dp)) }
         GlassCircle(onClick = onDelete, tint = Candy.Tomato, label = stringResource(R.string.common_delete)) { GlassIcon(LucideIcons.Trash2, null, Modifier.size(20.dp)) }
     }

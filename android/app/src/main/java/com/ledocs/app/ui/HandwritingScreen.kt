@@ -1,0 +1,165 @@
+package com.ledocs.app.ui
+
+import android.content.Context
+import android.graphics.Matrix
+import android.view.MotionEvent
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.common.model.RemoteModelManager
+import com.google.mlkit.vision.digitalink.*
+import com.ledocs.app.R
+import com.ledocs.app.ui.glass.GlassCircle
+import com.ledocs.app.ui.glass.GlassIcon
+import com.ledocs.app.ui.glass.GlassPill
+import com.ledocs.app.ui.theme.Candy
+import com.ledocs.app.ui.theme.ClearType
+import com.ledocs.app.ui.theme.clear
+import kotlinx.coroutines.tasks.await
+
+private data class StrokeLine(val points: List<Offset>)
+private val Languages = listOf("en-US", "id", "de", "fr", "es", "pt", "it")
+
+@Composable
+fun HandwritingScreen(vm: AppViewModel) {
+    BackHandler { vm.toolScreen = null }
+    val context = LocalContext.current
+    var language by remember { mutableStateOf("en-US") }
+    var lines by remember { mutableStateOf<List<StrokeLine>>(emptyList()) }
+    var current by remember { mutableStateOf<StrokeLine?>(null) }
+    var result by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var modelReady by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    fun modelFor(tag: String): DigitalInkRecognitionModel? = runCatching {
+        DigitalInkRecognitionModel.builder(DigitalInkRecognitionModelIdentifier.fromLanguageTag(tag)).build()
+    }.getOrNull()
+
+    LaunchedEffect(language) {
+        val m = modelFor(language)
+        modelReady = m != null && RemoteModelManager.getInstance().isModelDownloaded(m).await()
+    }
+
+    fun downloadModel() {
+        val m = modelFor(language) ?: return
+        busy = true; message = context.getString(R.string.hw_downloading)
+        RemoteModelManager.getInstance().download(m, DownloadConditions.Builder().build())
+            .addOnSuccessListener { modelReady = true; busy = false; message = null }
+            .addOnFailureListener { busy = false; message = it.message ?: context.getString(R.string.hw_model_missing) }
+    }
+
+    fun recognize() {
+        val all = lines + listOfNotNull(current)
+        if (all.isEmpty()) { message = context.getString(R.string.hw_no_text); return }
+        val m = modelFor(language) ?: return
+        if (!modelReady) { message = context.getString(R.string.hw_model_missing); return }
+        busy = true
+        val inkBuilder = Ink.builder()
+        for (line in all) {
+            val sb = Ink.Stroke.builder()
+            for (p in line.points) sb.addPoint(Ink.Point.create(p.x, p.y, System.currentTimeMillis()))
+            inkBuilder.addStroke(sb.build())
+        }
+        val recognizer = DigitalInkRecognition.getClient(DigitalInkRecognizerOptions.builder(m).build())
+        recognizer.recognize(inkBuilder.build())
+            .addOnSuccessListener { r ->
+                result = r.candidates.firstOrNull()?.text.orEmpty()
+                busy = false
+                recognizer.close()
+            }
+            .addOnFailureListener { e ->
+                message = e.message ?: context.getString(R.string.hw_no_text)
+                busy = false
+                recognizer.close()
+            }
+    }
+
+    ToolScaffold(stringResource(R.string.tool_handwriting), { vm.toolScreen = null }, stringResource(R.string.hw_recognize), !busy && lines.isNotEmpty(), { recognize() }) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            Text(stringResource(R.string.hw_language), style = ClearType.Eyebrow, color = clear.inkSoft, modifier = Modifier.padding(vertical = 8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Languages.forEach { lang ->
+                    GlassPill(onClick = { language = lang }, height = 40.dp, tint = if (language == lang) Candy.Sky else Color.Unspecified) {
+                        Text(lang, style = ClearType.Caption, color = if (language == lang) Color.White else clear.ink)
+                    }
+                }
+            }
+            if (!modelReady) {
+                Spacer(Modifier.height(8.dp))
+                GlassPill(onClick = { downloadModel() }, height = 42.dp, tint = Candy.Tangerine) { Text(stringResource(R.string.hw_download_model), color = Color.White) }
+            }
+            message?.let { Text(it, color = Candy.Tomato, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(16.dp)).background(Color.White)
+                    .then(Modifier)
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val all = lines + listOfNotNull(current)
+                    for (line in all) {
+                        if (line.points.size < 2) continue
+                        val path = Path().apply {
+                            moveTo(line.points.first().x, line.points.first().y)
+                            for (p in line.points.drop(1)) lineTo(p.x, p.y)
+                        }
+                        drawPath(path, Color(0xFF101014), style = Stroke(width = 6f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                    }
+                }
+                androidx.compose.ui.input.pointer.pointerInput(Unit) {
+                    androidx.compose.foundation.gestures.detectDragGestures(
+                        onDragStart = { o -> current = StrokeLine(listOf(o)) },
+                        onDragEnd = { current?.let { lines = lines + it }; current = null },
+                        onDragCancel = { current = null },
+                    ) { change, _ ->
+                        change.consume()
+                        current = current?.let { it.copy(points = it.points + change.position) }
+                    }
+                }
+                Text(stringResource(R.string.hw_draw_here), color = Color(0x22000000), fontSize = 28.sp, modifier = Modifier.align(Alignment.Center))
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassCircle(onClick = { lines = emptyList(); current = null; result = "" }, size = 44.dp, label = stringResource(R.string.hw_clear)) {
+                    GlassIcon(LucideIcons.Eraser, null, Modifier.size(20.dp))
+                }
+                GlassPill(onClick = { recognize() }, height = 44.dp, tint = Candy.Sky) { Text(stringResource(R.string.hw_recognize), color = Color.White) }
+            }
+            if (result.isNotBlank()) {
+                Spacer(Modifier.height(16.dp))
+                Text(stringResource(R.string.hw_result), style = ClearType.Headline, color = clear.ink)
+                Text(result, style = ClearType.Body, color = clear.ink, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(clear.frost).padding(14.dp))
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlassPill(onClick = {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("LeDocs", result))
+                        vm.tell(context.getString(R.string.msg_copied))
+                    }, height = 40.dp) { Text(stringResource(R.string.hw_copy)) }
+                    GlassPill(onClick = {
+                        vm.notes.create(com.ledocs.app.notes.NoteKind.Text, title = context.getString(R.string.tool_handwriting), body = result)
+                        vm.tell(context.getString(R.string.msg_saved_note, context.getString(R.string.tool_handwriting)))
+                    }, height = 40.dp) { Text(stringResource(R.string.hw_save_note)) }
+                }
+            }
+        }
+    }
+}
