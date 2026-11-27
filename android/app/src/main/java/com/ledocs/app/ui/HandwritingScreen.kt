@@ -88,7 +88,7 @@ fun HandwritingScreen(vm: AppViewModel) {
         }
         val recognizer = DigitalInkRecognition.getClient(DigitalInkRecognizerOptions.builder(m).build())
         recognizer.recognize(inkBuilder.build())
-            .addOnSuccessListener { r: RecognitionResult ->
+            .addOnSuccessListener { r ->
                 result = r.candidates.firstOrNull()?.text.orEmpty()
                 busy = false; recognizer.close()
             }
