@@ -154,7 +154,7 @@ private fun SettingsRoot(vm: AppViewModel, openLicences: () -> Unit, openGlass: 
             }
             if (openLang) {
                 vm.ocrLanguages().forEach { (code, name) ->
-                    SettingRow(if (code == vm.ocrLanguage) LucideIcons.Check else LucideIcons.Circle, Candy.Sky, name, { vm.setOcrLanguage(code); openLang = false })
+                    SettingRow(if (code == vm.ocrLanguage) LucideIcons.Check else LucideIcons.Circle, Candy.Sky, name, { vm.updateOcrLanguage(code); openLang = false })
                 }
             }
         }

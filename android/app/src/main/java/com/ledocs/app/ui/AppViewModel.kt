@@ -1157,7 +1157,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** The language code used by OCR; persisted in preferences. */
     var ocrLanguage by mutableStateOf(appPrefs.getString("ocrLanguage", "en") ?: "en")
         private set
-    fun setOcrLanguage(code: String) { ocrLanguage = code; appPrefs.edit().putString("ocrLanguage", code).apply() }
+    fun updateOcrLanguage(code: String) { ocrLanguage = code; appPrefs.edit().putString("ocrLanguage", code).apply() }
     fun ocrLanguages(): List<Pair<String, String>> = listOf(
         "en" to "English", "id" to "Bahasa Indonesia", "ms" to "Bahasa Melayu", "de" to "Deutsch",
         "fr" to "Français", "es" to "Español", "pt" to "Português", "it" to "Italiano", "nl" to "Nederlands",
