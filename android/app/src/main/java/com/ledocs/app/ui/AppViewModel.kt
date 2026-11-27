@@ -2961,6 +2961,16 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     fun updateFileTags(uri: String, tags: Set<String>) { tagsStore.setTags(uri, tags.map { it.trim().lowercase() }.filter { it.isNotBlank() }.toSet()); recentRowsMemo = null; refreshRecents() }
     fun autoTagFile(uri: String, name: String, text: String = "") { val cur = tagsStore.tagsFor(uri).toMutableSet(); cur += tagsStore.autoTags(name, text); tagsStore.setTags(uri, cur); recentRowsMemo = null }
+    fun searchFromTag(tag: String) { homeTab = com.ledocs.app.ui.home.HomeTab.Files; filesShowLocal = false }
+    fun createFromTemplate(templateId: String) {
+        val t = templates.load().firstOrNull { it.id == templateId } ?: return
+        val text = templates.render(t, t.fields.associateWith { "" })
+        val out = File(getApplication<Application>().cacheDir, "template-${System.nanoTime()}.pdf")
+        com.ledocs.app.engine.ExportUtil.exportTextAsPdf(getApplication(), t.name, text, out)
+        val uri = files.saveToDownloads(out, DocumentFiles.safeName(t.name), "application/pdf")
+        tell(text(R.string.msg_saved_downloads, t.name))
+        open(uri)
+    }
 
     private fun locationOf(uri: String): String = runCatching { files.displayLocation(Uri.parse(uri)) }.getOrDefault(text(R.string.files_location_this_device))
 

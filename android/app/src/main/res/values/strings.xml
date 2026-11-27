@@ -1348,10 +1348,12 @@
     <!-- The desk (home): chips, titles, cards -->
     <string name="desk_filter_all">Semua</string>
     <string name="desk_filter_notes">Catatan</string>
-    <string name="desk_filter_todo">Daftar Tugas</string>
+    <string name="desk_filter_todo">Daftar</string>
     <string name="desk_filter_pdfs">PDF</string>
     <string name="desk_filter_images">Gambar</string>
     <string name="desk_filter_audio">Audio</string>
+    <string name="desk_filter_templates">Template</string>
+    <string name="desk_filter_tagged">Bertag</string>
     <string name="desk_title_all">LeDocs Anda</string>
     <string name="desk_title_notes">Catatan Anda</string>
     <string name="desk_title_todo">Daftar Tugas</string>

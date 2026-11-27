@@ -17,10 +17,13 @@ class LeDocsApplication : Application() {
     val engine: Deferred<Result<Engine>> by lazy { scope.async { runCatching { Engine.open() } } }
 
     override fun onCreate() {
+        instanceRef = this
         java.util.Locale.setDefault(java.util.Locale.forLanguageTag("id-ID")) // LeDocs: format tanggal dan angka Bahasa Indonesia
         super.onCreate()
         initText(this)
     }
+
+    companion object { private lateinit var instanceRef: LeDocsApplication; fun instance(): LeDocsApplication = instanceRef }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun onTrimMemory(level: Int) {

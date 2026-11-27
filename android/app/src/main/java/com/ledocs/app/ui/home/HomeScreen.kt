@@ -100,6 +100,8 @@ enum class DeskFilter(@StringRes val chip: Int, @StringRes val title: Int) {
     Pdfs(R.string.desk_filter_pdfs, R.string.desk_title_pdfs),
     Images(R.string.desk_filter_images, R.string.desk_title_images),
     Audio(R.string.desk_filter_audio, R.string.desk_title_audio),
+    Templates(R.string.desk_filter_templates, R.string.desk_filter_templates),
+    Tagged(R.string.desk_filter_tagged, R.string.desk_filter_tagged),
 }
 
 /** One card on the desk. */
@@ -129,6 +131,14 @@ sealed interface DeskItem {
     data class Doc(val row: FileRow) : DeskItem {
         override val key get() = "d-" + row.key
     }
+
+    data class Template(val id: String, val name: String, val category: String) : DeskItem {
+        override val key get() = "tpl-$id"
+    }
+
+    data class TagGroup(val tag: String, val rows: List<FileRow>) : DeskItem {
+        override val key get() = "tag-$tag"
+    }
 }
 
 /** The desk's cards for [filter]: notes newest first, with the collections set in among them. */
@@ -149,6 +159,12 @@ fun deskItems(filter: DeskFilter, notes: List<Note>, recents: List<FileRow>): Li
         // the PDFs shelf holds PDFs only (Word, slides and sheets live in Files)
         DeskFilter.Pdfs -> recents.filter { com.ledocs.app.engine.DocumentTypes.kindOf(it.name) == com.ledocs.app.engine.DocumentTypes.Kind.Pdf }
             .let { pdfs -> if (pdfs.isEmpty()) emptyList() else listOf(DeskItem.Files, DeskItem.Pdfs(pdfs.size)) + pdfs.map { DeskItem.Doc(it) } }
+        DeskFilter.Templates -> com.ledocs.app.engine.TemplateStore(com.ledocs.app.LeDocsApplication.instance()).load().map { DeskItem.Template(it.id, it.name, it.category) }
+        DeskFilter.Tagged -> {
+            val all = recents
+            val tags = all.flatMap { it.tags }.distinct().sorted()
+            tags.map { t -> DeskItem.TagGroup(t, all.filter { r -> t in r.tags }) }.filter { it.rows.isNotEmpty() }
+        }
     }
 }
 
@@ -251,6 +267,22 @@ fun HomeScreen(vm: AppViewModel, desk: DeskState) {
                         vm, item.row, clear.tone(listOf(Tone.Sky, Tone.Peach, Tone.Sage, Tone.Butter)[i % 4]), listOf(-3f, 4f, -2f, 3f)[i % 4],
                         { vm.fileSheet = item.row to true }, m,
                     )
+                    is DeskItem.Template -> {
+                        val tone = clear.tone(listOf(Tone.Sky, Tone.Peach, Tone.Mint, Tone.Lemon)[i % 4])
+                        StackCard(item.name, item.category, listOf(tone, clear.tone(Tone.Linen)), { vm.createFromTemplate(item.id) }, m) {
+                            Box(Modifier.matchParentSize().background(tone.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+                                Icon(LucideIcons.FileText, null, tint = clear.inkSoft, modifier = Modifier.size(42.dp))
+                            }
+                        }
+                    }
+                    is DeskItem.TagGroup -> {
+                        val tone = clear.tone(listOf(Tone.Orchid, Tone.Sky, Tone.Sage, Tone.Butter)[i % 4])
+                        StackCard("#${item.tag}", "${item.rows.size} dokumen", listOf(tone, clear.tone(Tone.Linen)), { vm.searchFromTag(item.tag) }, m) {
+                            Column(Modifier.padding(14.dp).align(Alignment.BottomStart)) {
+                                item.rows.take(3).forEach { r -> Text(displayName(r.name), style = ClearType.Caption, color = clear.inkSoft, maxLines = 1) }
+                            }
+                        }
+                    }
                 }
             }
             if (items.isEmpty()) {
