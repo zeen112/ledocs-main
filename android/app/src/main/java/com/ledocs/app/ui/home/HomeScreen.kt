@@ -268,16 +268,16 @@ fun HomeScreen(vm: AppViewModel, desk: DeskState) {
                         { vm.fileSheet = item.row to true }, m,
                     )
                     is DeskItem.Template -> {
-                        val tone = clear.tone(listOf(Tone.Sky, Tone.Peach, Tone.Mint, Tone.Lemon)[i % 4])
-                        StackCard(item.name, item.category, listOf(tone, clear.tone(Tone.Linen)), { vm.createFromTemplate(item.id) }, m) {
-                            Box(Modifier.matchParentSize().background(tone.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+                        val tone = clear.tone(listOf(Tone.Sky, Tone.Peach, Tone.Sage, Tone.Butter)[i % 4])
+                        StackCard(item.name, item.category, listOf(tone, clear.tone(Tone.Paper)), { vm.createFromTemplate(item.id) }, m) {
+                            Box(Modifier.matchParentSize().background(tone.top.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
                                 Icon(LucideIcons.FileText, null, tint = clear.inkSoft, modifier = Modifier.size(42.dp))
                             }
                         }
                     }
                     is DeskItem.TagGroup -> {
                         val tone = clear.tone(listOf(Tone.Orchid, Tone.Sky, Tone.Sage, Tone.Butter)[i % 4])
-                        StackCard("#${item.tag}", "${item.rows.size} dokumen", listOf(tone, clear.tone(Tone.Linen)), { vm.searchFromTag(item.tag) }, m) {
+                        StackCard("#${item.tag}", "${item.rows.size} dokumen", listOf(tone, clear.tone(Tone.Paper)), { vm.searchFromTag(item.tag) }, m) {
                             Column(Modifier.padding(14.dp).align(Alignment.BottomStart)) {
                                 item.rows.take(3).forEach { r -> Text(displayName(r.name), style = ClearType.Caption, color = clear.inkSoft, maxLines = 1) }
                             }
@@ -331,6 +331,8 @@ private fun deskFace(f: DeskFilter): TextStyle = when (f) {
     DeskFilter.Pdfs -> ClearType.DeskPdfs
     DeskFilter.Images -> ClearType.DeskImages
     DeskFilter.Audio -> ClearType.DeskAudio
+    DeskFilter.Templates -> ClearType.DeskNotes
+    DeskFilter.Tagged -> ClearType.DeskPdfs
 }
 
 /**
@@ -453,6 +455,8 @@ private fun DeskEmpty(vm: AppViewModel, filter: DeskFilter, desk: DeskState) {
         DeskFilter.Pdfs -> E("ghost", MascotMood.Thinking, R.string.empty_pdfs_title, R.string.empty_pdfs_body, R.string.home_open_file) { vm.pickFiles(com.ledocs.app.ui.FilePickKind.Open) }
         DeskFilter.Images -> E("cloud", MascotMood.Sleeping, R.string.empty_images_title, R.string.empty_images_body, R.string.create_photo_note) { vm.newNote(NoteKind.Text); vm.pickNotePhoto() }
         DeskFilter.Audio -> E("pill", MascotMood.Happy, R.string.empty_audio_title, R.string.empty_audio_body, R.string.create_voice) { desk.startRecording(vm) }
+        DeskFilter.Templates -> E("star", MascotMood.Happy, R.string.empty_notes_title, R.string.empty_notes_body, R.string.create_note) { vm.newNote(NoteKind.Text) }
+        DeskFilter.Tagged -> E("cloud", MascotMood.NeedsYou, R.string.empty_pdfs_title, R.string.empty_pdfs_body, R.string.home_open_file) { vm.pickFiles(com.ledocs.app.ui.FilePickKind.Open) }
         DeskFilter.All -> E("star", MascotMood.NeedsYou, R.string.empty_notes_title, R.string.empty_notes_body, R.string.create_note) { vm.newNote(NoteKind.Text) }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {

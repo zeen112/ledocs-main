@@ -241,7 +241,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
                 recents.touch(RecentFile(uri.toString(), info.name, System.currentTimeMillis(), info.pages.size, file.length(), recent?.lastPage ?: 0))
                 autoTagFile(uri.toString(), info.name)
                 runCatching {
-                    val t = (0 until minOf(info.pages.size, 3)).joinToString("\n") { i -> eng.session.extractText(doc.id, i.toUInt()) }
+                    val t = (0 until minOf(info.pages.size, 3)).joinToString("\n") { i -> runCatching { eng.session.pagePlainText(doc.id, i.toUInt()) }.getOrDefault("") }
                     if (t.isNotBlank()) { searchIndex.index(uri.toString(), info.name, t, "pdf"); autoTagFile(uri.toString(), info.name, t) }
                 }
             }
@@ -2215,12 +2215,12 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         val out = tempFile(ext)
         val simpleTextFormats = setOf("txt", "md")
         if (ext in simpleTextFormats) {
-            val text = (0 until minOf(doc.pageCount, 50)).joinToString("\n\n") { i -> runCatching { eng.session.extractText(doc.id, i.toUInt()) }.getOrDefault("") }
+                val text = (0 until minOf(doc.pageCount, 50)).joinToString("\n\n") { i -> runCatching { eng.session.pagePlainText(doc.id, i.toUInt()) }.getOrDefault("") }
             out.writeText(if (ext == "md") "# ${doc.title}\n\n$text" else text)
         } else {
             val r = runCatching { eng.tool("doc_export_office", mapOf("doc" to doc.id, "path" to out.absolutePath)) }
             if (r.isFailure) {
-                val text = (0 until minOf(doc.pageCount, 50)).joinToString("\n\n") { i -> runCatching { eng.session.extractText(doc.id, i.toUInt()) }.getOrDefault("") }
+            val text = (0 until minOf(doc.pageCount, 50)).joinToString("\n\n") { i -> runCatching { eng.session.pagePlainText(doc.id, i.toUInt()) }.getOrDefault("") }
                 when (ext) {
                     "docx" -> com.ledocs.app.engine.ExportUtil.exportTextAsDocx(doc.title, text, out)
                     "xlsx" -> com.ledocs.app.engine.ExportUtil.exportTextAsXlsx(doc.title, text, out)
