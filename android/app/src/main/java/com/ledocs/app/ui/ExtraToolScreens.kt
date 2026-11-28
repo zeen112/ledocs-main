@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -66,8 +67,8 @@ fun TemplatesScreen(vm: AppViewModel) {
 fun BatchRenameScreen(vm: AppViewModel) {
     BackHandler { vm.toolScreen = null }
     var pattern by remember { mutableStateOf("yyyy-MM-dd_{name}") }
-    val rows = remember(vm.localFiles, vm.recentList) { (vm.localRows() + vm.recentRows()).distinctBy { it.key } }
-    var selected by remember { mutableStateOf(rows.take(20).map { it.key }.toSet()) }
+    val rows = remember(vm.localFiles, vm.recentList) { runCatching { (vm.localRows() + vm.recentRows()).distinctBy { it.key } }.getOrDefault(emptyList()) }
+    var selected by remember(rows) { mutableStateOf(rows.take(20).map { it.key }.toSet()) }
     val fmtHelp = "Token: {name}, {date}, {ext}, {index}"
     ToolScaffold(stringResource(R.string.tool_batch_rename), { vm.toolScreen = null }, stringResource(R.string.batch_rename_action), selected.isNotEmpty(), {
         vm.batchRenamePattern(rows.filter { it.key in selected }, pattern)
