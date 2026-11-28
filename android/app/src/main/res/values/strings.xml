@@ -10,7 +10,7 @@
   few, many). A string left out shows in English.
 -->
 <resources>
-    <string name="app_name" translatable="false">LeDocs</string>
+    <string name="app_name" translatable="false">LeDocs DIAG</string>
     <string name="open_with">Buka di LeDocs</string>
 
     <!-- Shared: buttons and words used on many screens -->
