@@ -23,7 +23,11 @@ class LeDocsApplication : Application() {
         initText(this)
     }
 
-    companion object { private lateinit var instanceRef: LeDocsApplication; fun instance(): LeDocsApplication = instanceRef }
+    companion object {
+        @Volatile private var instanceRef: LeDocsApplication? = null
+        fun instance(): LeDocsApplication = instanceRef ?: throw IllegalStateException("LeDocsApplication not initialized")
+        fun instanceOrNull(): LeDocsApplication? = instanceRef
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun onTrimMemory(level: Int) {

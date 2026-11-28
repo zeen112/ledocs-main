@@ -159,7 +159,11 @@ fun deskItems(filter: DeskFilter, notes: List<Note>, recents: List<FileRow>): Li
         // the PDFs shelf holds PDFs only (Word, slides and sheets live in Files)
         DeskFilter.Pdfs -> recents.filter { com.ledocs.app.engine.DocumentTypes.kindOf(it.name) == com.ledocs.app.engine.DocumentTypes.Kind.Pdf }
             .let { pdfs -> if (pdfs.isEmpty()) emptyList() else listOf(DeskItem.Files, DeskItem.Pdfs(pdfs.size)) + pdfs.map { DeskItem.Doc(it) } }
-        DeskFilter.Templates -> com.ledocs.app.engine.TemplateStore(com.ledocs.app.LeDocsApplication.instance()).load().map { DeskItem.Template(it.id, it.name, it.category) }
+        DeskFilter.Templates -> runCatching {
+            val app = com.ledocs.app.LeDocsApplication.instanceOrNull()
+            val store = app?.let { com.ledocs.app.engine.TemplateStore(it) } ?: return@runCatching emptyList()
+            store.load().map { DeskItem.Template(it.id, it.name, it.category) }
+        }.getOrDefault(emptyList())
         DeskFilter.Tagged -> {
             val all = recents
             val tags = all.flatMap { it.tags }.distinct().sorted()
