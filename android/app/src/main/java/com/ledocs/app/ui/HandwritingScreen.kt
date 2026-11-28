@@ -36,6 +36,7 @@ import com.google.mlkit.vision.digitalink.recognition.*
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.ledocs.app.R
+import com.ledocs.app.ui.LucideIcons
 import com.ledocs.app.ui.glass.GlassCircle
 import com.ledocs.app.ui.glass.GlassIcon
 import com.ledocs.app.ui.glass.GlassPill
