@@ -104,6 +104,15 @@ class MainActivity : ComponentActivity() {
         }
         // the glass shaders compile one per idle moment, so the first glass on screen doesn't pay for it
         if (savedInstanceState == null) android.os.Looper.myQueue().addIdleHandler { com.kyant.backdrop.GlassShaderWarmup.next() }
+
+        CrashReporter.takeReport(this)?.let { report ->
+            android.app.AlertDialog.Builder(this)
+                .setTitle("LeDocs crash report")
+                .setMessage(report.take(2500))
+                .setPositiveButton("Salin laporan") { _, _ -> CrashReporter.copy(this, report) }
+                .setNegativeButton("Tutup", null)
+                .show()
+        }
     }
 
     /** The view model's requests that need the activity: other apps, pickers, the camera, printing. */
