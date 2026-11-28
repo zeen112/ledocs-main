@@ -2,7 +2,6 @@ package com.ledocs.app.ui
 
 import android.content.ClipboardManager
 import android.content.Context
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -16,7 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,7 +36,6 @@ import com.google.mlkit.vision.digitalink.recognition.*
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.ledocs.app.R
-import com.ledocs.app.ui.LucideIcons
 import com.ledocs.app.ui.glass.GlassCircle
 import com.ledocs.app.ui.glass.GlassIcon
 import com.ledocs.app.ui.glass.GlassPill
@@ -80,7 +77,7 @@ private fun HandwritingDraw(vm: AppViewModel) {
     var message by remember { mutableStateOf<String?>(null) }
 
     fun modelFor(tag: String): DigitalInkRecognitionModel? = runCatching {
-        val id = DigitalInkRecognitionModelIdentifier.fromLanguageTag(tag) ?: return null
+        val id = DigitalInkRecognitionModelIdentifier.fromLanguageTag(tag) ?: return@runCatching null
         DigitalInkRecognitionModel.builder(id).build()
     }.getOrNull()
 
@@ -125,56 +122,53 @@ private fun HandwritingDraw(vm: AppViewModel) {
             }
     }
 
-    ToolScaffold(stringResource(R.string.tool_handwriting), { vm.toolScreen = null }, stringResource(R.string.hw_recognize), !busy && lines.isNotEmpty(), { recognize() }) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Text(stringResource(R.string.hw_language), style = ClearType.Eyebrow, color = clear.inkSoft, modifier = Modifier.padding(vertical = 8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Languages.forEach { lang ->
-                    GlassPill(onClick = { language = lang }, height = 40.dp, tint = if (language == lang) Candy.Sky else Color.Unspecified) {
-                        Text(lang, style = ClearType.Caption, color = if (language == lang) Color.White else clear.ink)
-                    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        Text(stringResource(R.string.hw_language), style = ClearType.Eyebrow, color = clear.inkSoft, modifier = Modifier.padding(vertical = 8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Languages.forEach { lang ->
+                GlassPill(onClick = { language = lang }, height = 40.dp, tint = if (language == lang) Candy.Sky else Color.Unspecified) {
+                    Text(lang, style = ClearType.Caption, color = if (language == lang) Color.White else clear.ink)
                 }
-            }
-            if (!modelReady) {
-                Spacer(Modifier.height(8.dp))
-                GlassPill(onClick = { downloadModel() }, height = 42.dp, tint = Candy.Tangerine) { Text(stringResource(R.string.hw_download_model), color = Color.White) }
-            }
-            message?.let { Text(it, color = Candy.Tomato, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(16.dp)).background(Color.White)) {
-                Canvas(Modifier.fillMaxSize()
-                    .pointerInput(Unit) {
-                        detectDragGestures(
-                            onDragStart = { o -> current = StrokeLine(listOf(o)) },
-                            onDragEnd = { current?.let { lines = lines + it }; current = null },
-                            onDragCancel = { current = null },
-                        ) { change, _ ->
-                            change.consume()
-                            current = current?.let { it.copy(points = it.points + change.position) }
-                        }
-                    }
-                ) {
-                    for (line in lines + listOfNotNull(current)) {
-                        if (line.points.size < 2) continue
-                        val path = Path().apply {
-                            moveTo(line.points.first().x, line.points.first().y)
-                            for (p in line.points.drop(1)) lineTo(p.x, p.y)
-                        }
-                        drawPath(path, Color(0xFF101014), style = Stroke(width = 6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                    }
-                }
-                Text(stringResource(R.string.hw_draw_here), color = Color(0x22000000), fontSize = 28.sp, modifier = Modifier.align(Alignment.Center))
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassCircle(onClick = { lines = emptyList(); current = null; result = "" }, size = 44.dp, label = stringResource(R.string.hw_clear)) {
-                    GlassIcon(LucideIcons.Eraser, null, Modifier.size(20.dp))
-                }
-                GlassPill(onClick = { recognize() }, height = 44.dp, tint = Candy.Sky) { Text(stringResource(R.string.hw_recognize), color = Color.White) }
-            }
-            if (result.isNotBlank()) {
-                HwResult(vm, result)
             }
         }
+        if (!modelReady) {
+            Spacer(Modifier.height(8.dp))
+            GlassPill(onClick = { downloadModel() }, height = 42.dp, tint = Candy.Tangerine) { Text(stringResource(R.string.hw_download_model), color = Color.White) }
+        }
+        message?.let { Text(it, color = Candy.Tomato, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+        Spacer(Modifier.height(12.dp))
+        Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(16.dp)).background(Color.White)) {
+            Canvas(Modifier.fillMaxSize()
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragStart = { o -> current = StrokeLine(listOf(o)) },
+                        onDragEnd = { current?.let { lines = lines + it }; current = null },
+                        onDragCancel = { current = null },
+                    ) { change, _ ->
+                        change.consume()
+                        current = current?.let { it.copy(points = it.points + change.position) }
+                    }
+                }
+            ) {
+                for (line in lines + listOfNotNull(current)) {
+                    if (line.points.size < 2) continue
+                    val path = Path().apply {
+                        moveTo(line.points.first().x, line.points.first().y)
+                        for (p in line.points.drop(1)) lineTo(p.x, p.y)
+                    }
+                    drawPath(path, Color(0xFF101014), style = Stroke(width = 6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+            }
+            Text(stringResource(R.string.hw_draw_here), color = Color(0x22000000), fontSize = 28.sp, modifier = Modifier.align(Alignment.Center))
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlassCircle(onClick = { lines = emptyList(); current = null; result = "" }, size = 44.dp, label = stringResource(R.string.hw_clear)) {
+                GlassIcon(LucideIcons.Eraser, null, Modifier.size(20.dp))
+            }
+            GlassPill(onClick = { recognize() }, height = 44.dp, tint = Candy.Sky) { Text(stringResource(R.string.hw_recognize), color = Color.White) }
+        }
+        if (result.isNotBlank()) HwResult(vm, result)
+        Spacer(Modifier.height(24.dp))
     }
 }
 
